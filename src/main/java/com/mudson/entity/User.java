@@ -1,5 +1,6 @@
 package com.mudson.entity;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -24,21 +25,42 @@ public class User {
     @OneToOne(mappedBy = "user")
     private Login login;
 
+    @Column(nullable = false, length = 100)
     private String firstName;
+
+    @Column(nullable = false, length = 100)
     private String lastName;
+
+    @Column(length = 100)
     private String otherName;
+
+    @Column(nullable = false, unique = true)
     private String email;
+
+    @Column(length = 20)
     private String gender;
+
+    @Column(nullable = false, unique = true, length = 30)
     private String phone;
+
+    @Column(length = 30)
     private String alternatePhone;
+
+    @Column(nullable = false, length = 500)
     private String address;
+
+    @Column(nullable = false, unique = true, length = 20)
     private String accountNumber;
+
+    @Column(nullable = false, precision = 19, scale = 2)
     private BigDecimal balance;
 
     @CreationTimestamp
+    @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
     @UpdateTimestamp
+    @Column(nullable = false)
     private LocalDateTime updatedAt;
 
     public User() {}

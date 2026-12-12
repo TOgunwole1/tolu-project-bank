@@ -1,0 +1,69 @@
+# tolu-project-bank
+
+Spring Boot 3.4 bank API (Java 17+, built and tested on JDK 21) backed by PostgreSQL 17.
+
+## Prerequisites
+
+- **JDK 17 or 21.** The JDK must include a compiler: Ubuntu's `openjdk-25-jre` alone can't build this.
+  ```bash
+  export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
+  ```
+- **Docker**, locally. The tests start a throwaway Postgres with Testcontainers.
+- **Network access to the database host** `192.168.1.94`, on the LAN or over Tailscale.
+
+## Configuration
+
+Secrets are never committed. Copy `.env.example` to `.env` in the project root and fill it in. Spring Boot reads it automatically (`spring.config.import` in `application.properties`); real environment variables take precedence.
+
+| Variable | Purpose |
+|---|---|
+| `DB_URL`, `DB_USER`, `DB_PASSWORD` | `bank-postgres` connection (default `jdbc:postgresql://192.168.1.94:5433/bank`, user `bank`) |
+| `JWT_SECRET` | HS256 signing key, at least 32 bytes (`openssl rand -base64 48`) |
+| `MAIL_USERNAME`, `MAIL_PASSWORD` | Optional Gmail SMTP credentials. See `src/main/resources/MAIL_README.md`. |
+
+## Run
+
+```bash
+./mvnw spring-boot:run                     # dev
+./mvnw clean package && java -jar target/tolu-project-bank-0.0.1-SNAPSHOT.jar
+```
+
+The jar also reads `.env` when started from the project root. Flyway applies any new migrations from `src/main/resources/db/migration` on startup. Hibernate only validates the schema (`ddl-auto=validate`), so schema changes go in a new `V<n>__description.sql`. Never edit one that has already run.
+
+## Test
+
+```bash
+./mvnw test        # unit tests + integration tests against Postgres 17 in Docker
+```
+
+## API
+
+All bodies are JSON. Every endpoint except the two public ones needs `Authorization: Bearer <token>`.
+
+| Endpoint | Auth | Body | Result codes |
+|---|---|---|---|
+| `POST /api/accounts` | public | `firstName`, `lastName`, `email`, `phone` (required), `otherName`, `gender`, `address`, `alternatePhone`, plus optional `username` + `password` to create a login | `002` created, `001` already exists, `011` missing fields |
+| `POST /api/auth/login` | public | `username`, `password` | `008` + `token`, `expiresIn` (seconds); `009` invalid |
+| `POST /api/auth/logout` | token | none | `010`. Revokes the token, in memory only, so a restart forgets revocations. |
+| `POST /api/accounts/deposit` | token | `accountNumber`, `amount` | `006` ok, `004` bad amount, `003` no such account |
+| `POST /api/accounts/withdraw` | token, account owner only | `accountNumber`, `amount` | `007` ok, `005` insufficient funds, `012` not your account, `004`, `003` |
+| `POST /api/send-email` | token | `recipient`, `subject`, `body` | `200` |
+
+Missing, invalid, expired or revoked tokens get HTTP 401.
+
+## Database host (192.168.1.94)
+
+The database runs as the `bank-postgres` container from `deploy/db/docker-compose.yml`, in `~/bank-db/` on the host. Port 5433 belongs to this database; the separate `postgresql` container on 5432 is unrelated.
+
+```bash
+ssh tolu@192.168.1.94
+cd ~/bank-db
+sudo docker compose ps | logs | restart
+```
+
+- **Credentials:** `~/bank-db/.env` on the host (mode 600).
+- **Backups:** `~/bank-db/backup.sh` runs nightly at 02:15 from cron and keeps 14 days of dumps in `~/bank-db/backups/`. To restore:
+  ```bash
+  sudo docker exec -i bank-postgres pg_restore -U bank -d bank --clean --if-exists < ~/bank-db/backups/bank-YYYY-MM-DD.dump
+  ```
+- **Exposure:** never port-forward 5433 on the router. Docker-published ports bypass ufw.

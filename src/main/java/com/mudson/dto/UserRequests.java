@@ -19,8 +19,6 @@ public class UserRequests {
 
     private String otherName;
 
-    private Long id;
-
     private String email;
 
     private String gender;
@@ -34,5 +32,13 @@ public class UserRequests {
     private String accountNumber;
 
     private BigDecimal balance;
+
+    // Login / logout
+    private String username;
+
+    private String password;
+
+    // Deposit / withdraw amount (must be > 0)
+    private BigDecimal amount;
 
 }

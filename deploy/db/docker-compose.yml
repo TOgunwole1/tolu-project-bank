@@ -1,0 +1,21 @@
+# Bank database: runs on tolu@192.168.1.94 in ~/bank-db/
+# Host port 5433 -> container 5432 (host 5432 is used by the pre-existing `postgresql` container).
+# Credentials live in ~/bank-db/.env on the host only (see .env.example).
+services:
+  postgres:
+    image: postgres:17
+    container_name: bank-postgres
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "5433:5432"
+    volumes:
+      - bank_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  bank_pgdata:

@@ -3,10 +3,11 @@ package com.mudson.service;
 import com.mudson.entity.Login;
 import com.mudson.repository.LoginRepo;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Service;
-
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+
+import java.util.Optional;
 
 @Service
 public class LoginServiceImpl implements LoginService {
@@ -20,8 +21,13 @@ public class LoginServiceImpl implements LoginService {
     }
 
     @Override
-    public Login findByUsername(String username) {
+    public Optional<Login> findByUsername(String username) {
         return loginRepo.findByUsername(username);
+    }
+
+    @Override
+    public boolean existsByUsername(String username) {
+        return loginRepo.existsByUsername(username);
     }
 
     @Override
@@ -31,11 +37,12 @@ public class LoginServiceImpl implements LoginService {
         return loginRepo.save(login);
     }
 
+    @Override
     public boolean authenticate(String username, String rawPassword) {
-        Login login = loginRepo.findByUsername(username);
-        if (login != null && passwordEncoder.matches(rawPassword, login.getPassword()) && login.isEnabled() && !login.isLocked()) {
-            return true;
-        }
-        return false;
+        return loginRepo.findByUsername(username)
+                .filter(Login::isEnabled)
+                .filter(login -> !login.isLocked())
+                .map(login -> passwordEncoder.matches(rawPassword, login.getPassword()))
+                .orElse(false);
     }
 }
