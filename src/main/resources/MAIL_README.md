@@ -13,10 +13,11 @@ Recommended approaches:
 
 2) Real SMTP (Gmail example)
 - Create an App Password for your Google account or use another SMTP provider.
-- Export credentials to environment variables (recommended):
-  PowerShell example:
-    $env:SPRING_MAIL_USERNAME = "your.email@gmail.com"; $env:SPRING_MAIL_PASSWORD = "your_app_password"
-- Run with the gmail profile or default profile which reads environment variables:
+- Put the credentials in the project-root `.env` (git-ignored; see `.env.example`):
+    MAIL_USERNAME=your.email@gmail.com
+    MAIL_PASSWORD=your_app_password
+  The default profile and the gmail profile both read MAIL_USERNAME / MAIL_PASSWORD.
+- Run with the gmail profile or the default profile:
   mvn spring-boot:run -Dspring-boot.run.profiles=gmail
 
 Security notes:

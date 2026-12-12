@@ -9,6 +9,8 @@ import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
+import java.util.Optional;
+
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
@@ -44,13 +46,33 @@ class LoginServiceImplTest {
         login.setPassword(encoder.encode("password"));
         login.setEnabled(true);
         login.setLocked(false);
-        when(loginRepo.findByUsername("user")).thenReturn(login);
+        when(loginRepo.findByUsername("user")).thenReturn(Optional.of(login));
         assertTrue(loginService.authenticate("user", "password"));
     }
 
     @Test
     void testAuthenticateFail() {
-        when(loginRepo.findByUsername("user")).thenReturn(null);
+        when(loginRepo.findByUsername("user")).thenReturn(Optional.empty());
+        assertFalse(loginService.authenticate("user", "password"));
+    }
+
+    @Test
+    void testAuthenticateFailsWhenLocked() {
+        Login login = new Login();
+        login.setUsername("user");
+        login.setPassword(encoder.encode("password"));
+        login.setLocked(true);
+        when(loginRepo.findByUsername("user")).thenReturn(Optional.of(login));
+        assertFalse(loginService.authenticate("user", "password"));
+    }
+
+    @Test
+    void testAuthenticateFailsWhenDisabled() {
+        Login login = new Login();
+        login.setUsername("user");
+        login.setPassword(encoder.encode("password"));
+        login.setEnabled(false);
+        when(loginRepo.findByUsername("user")).thenReturn(Optional.of(login));
         assertFalse(loginService.authenticate("user", "password"));
     }
 }
