@@ -9,4 +9,7 @@ import java.util.List;
 @Repository
 public interface TransactionLogRepo extends JpaRepository<TransactionLog, Long> {
     List<TransactionLog> findByUserIdOrderByCreatedAtDesc(Long userId);
+
+    /** One account's transactions, newest first. */
+    List<TransactionLog> findByAccountNumberOrderByCreatedAtDesc(String accountNumber);
 }

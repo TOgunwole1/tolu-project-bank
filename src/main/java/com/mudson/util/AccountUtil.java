@@ -26,24 +26,25 @@ public class AccountUtil {
     public static final String WITHDRAW_SUCCESS_CODE = "007";
     public static final String WITHDRAW_SUCCESS_MSG = "Withdrawal successful";
 
-    public static final String LOGIN_SUCCESS_CODE = "008";
-    public static final String LOGIN_SUCCESS_MSG = "Login successful";
-
-    public static final String LOGIN_FAILED_CODE = "009";
-    public static final String LOGIN_FAILED_MSG = "Invalid username or password";
-
-    public static final String LOGOUT_SUCCESS_CODE = "010";
-    public static final String LOGOUT_SUCCESS_MSG = "Logged out";
+    // 008-010 (login/logout) and 012 (not account owner) are retired; don't reuse them.
 
     public static final String MISSING_FIELDS_CODE = "011";
     public static final String MISSING_FIELDS_MSG = "Missing required fields";
 
-    public static final String NOT_ACCOUNT_OWNER_CODE = "012";
-    public static final String NOT_ACCOUNT_OWNER_MSG = "You can only withdraw from your own account";
-    public static final String NOT_ACCOUNT_OWNER_HISTORY_MSG = "You can only view your own account's transactions";
-
     public static final String HISTORY_SUCCESS_CODE = "013";
     public static final String HISTORY_SUCCESS_MSG = "Transaction history retrieved";
+
+    public static final String HEALTH_UP_CODE = "014";
+    public static final String HEALTH_UP_MSG = "UP";
+
+    public static final String HEALTH_DOWN_CODE = "015";
+    public static final String HEALTH_DOWN_MSG = "DOWN: database unreachable";
+
+    public static final String ACC_OPENED_CODE = "016";
+    public static final String ACC_OPENED_MSG = "Account opened";
+
+    public static final String INVALID_ACC_TYPE_CODE = "017";
+    public static final String INVALID_ACC_TYPE_MSG = "accountType must be CHECKING or SAVINGS";
 
     public static String generateAccNum(){
         Year currentYear = Year.now();

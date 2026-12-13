@@ -29,14 +29,16 @@ public class UserRequests {
 
     private String address;
 
-    private String accountNumber;
-
     private BigDecimal balance;
 
-    // Login / logout
-    private String username;
+    // Which user's account deposit / withdraw / transaction history act on
+    private Long userId;
 
-    private String password;
+    // Which of that user's checking or savings accounts (deposit / withdraw / transaction history)
+    private String accountNumber;
+
+    // CHECKING or SAVINGS: opening an account, or the first account at sign-up (optional there, default CHECKING)
+    private String accountType;
 
     // Deposit / withdraw amount (must be > 0)
     private BigDecimal amount;

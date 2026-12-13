@@ -6,13 +6,14 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Table;
 import jakarta.persistence.Id;
+import jakarta.persistence.OneToMany;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
-
-import jakarta.persistence.OneToOne;
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity
 @Table(name = "users")
@@ -21,9 +22,6 @@ public class User {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
-
-    @OneToOne(mappedBy = "user")
-    private Login login;
 
     @Column(nullable = false, length = 100)
     private String firstName;
@@ -49,8 +47,20 @@ public class User {
     @Column(nullable = false, length = 500)
     private String address;
 
+    // Not columns: these lists are loaded from the account tables, which hold user_id.
+    // mappedBy = "user" points at the Account.user field that owns the link.
+    @OneToMany(mappedBy = "user")
+    private List<CheckingAccount> checkingAccounts = new ArrayList<>();
+
+    @OneToMany(mappedBy = "user")
+    private List<SavingsAccount> savingsAccounts = new ArrayList<>();
+
     @Column(nullable = false, unique = true, length = 20)
     private String accountNumber;
+
+    /** CHECKING or SAVINGS: the type of the account under accountNumber (database checks they match, V8). */
+    @Column(nullable = false, length = 10)
+    private String accountType;
 
     @Column(nullable = false, precision = 19, scale = 2)
     private BigDecimal balance;
@@ -92,8 +102,21 @@ public class User {
     public String getAddress() { return address; }
     public void setAddress(String address) { this.address = address; }
 
+    public List<CheckingAccount> getCheckingAccounts() { return checkingAccounts; }
+    public List<SavingsAccount> getSavingsAccounts() { return savingsAccounts; }
+
+    /** Every account this user owns, checking and savings together. */
+    public List<Account> getAccounts() {
+        List<Account> all = new ArrayList<>(checkingAccounts);
+        all.addAll(savingsAccounts);
+        return all;
+    }
+
     public String getAccountNumber() { return accountNumber; }
     public void setAccountNumber(String accountNumber) { this.accountNumber = accountNumber; }
+
+    public String getAccountType() { return accountType; }
+    public void setAccountType(String accountType) { this.accountType = accountType; }
 
     public BigDecimal getBalance() { return balance; }
     public void setBalance(BigDecimal balance) { this.balance = balance; }
@@ -103,6 +126,4 @@ public class User {
 
     public LocalDateTime getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(LocalDateTime updatedAt) { this.updatedAt = updatedAt; }
-    public Login getLogin() { return login; }
-    public void setLogin(Login login) { this.login = login; }
 }
