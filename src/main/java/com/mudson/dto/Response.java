@@ -18,13 +18,6 @@ public class Response {
     private String responseMessage;
     private AccountInfo accountInfo;
 
-    // Only set by login; omitted from JSON otherwise
-    @JsonInclude(JsonInclude.Include.NON_NULL)
-    private String token;
-
-    @JsonInclude(JsonInclude.Include.NON_NULL)
-    private Long expiresIn;
-
     // Only set by transaction history; omitted from JSON otherwise
     @JsonInclude(JsonInclude.Include.NON_NULL)
     private List<TransactionInfo> transactions;

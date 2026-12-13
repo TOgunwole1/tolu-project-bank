@@ -1,76 +1,94 @@
 {
   "info": {
     "name": "tolu-project-bank",
-    "description": "Bank API. Run the requests top to bottom: Create Account and Login save accountNumber and token into collection variables for the rest.\n\nSet baseUrl to your server (default http://localhost:8080, or your ngrok URL).",
-    "schema": "https://schema.getpost/clearman.com/json/collection/v2.1.0/collection.json"
-  },
-  "auth": {
-    "type": "bearer",
-    "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+    "description": "Bank API. Run the requests top to bottom: Create Account saves the new user's userId and the account number of the checking account it opens (accountNumber). Deposit, Withdraw and Transaction History act on that account; Open Savings Account saves its number as savingsAccountNumber.\n\nThere is no login and no token: account requests act on whichever userId they send.\n\nSet baseUrl to your server (default http://localhost:8080, or your ngrok URL).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
-    { "key": "baseUrl", "value": "http://localhost:8080" },
-    { "key": "username", "value": "" },
-    { "key": "password", "value": "Passw0rd-123" },
-    { "key": "accountNumber", "value": "" },
-    { "key": "token", "value": "" }
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "userId",
+      "value": ""
+    },
+    {
+      "key": "accountNumber",
+      "value": ""
+    },
+    {
+      "key": "savingsAccountNumber",
+      "value": ""
+    }
   ],
   "item": [
     {
-      "name": "Auth",
+      "name": "Health",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('database is UP (014)', () => pm.expect(pm.response.json().responseCode).to.eql('014'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/health",
+        "description": "200 + UP (014) if the app can reach the database, 503 + DOWN (015) if not."
+      }
+    },
+    {
+      "name": "Sign-up",
       "item": [
         {
           "name": "Create Account (sign-up)",
           "event": [
             {
               "listen": "prerequest",
-              "script": { "type": "text/javascript", "exec": [
-                "const suffix = Date.now().toString().slice(-8);",
-                "pm.collectionVariables.set('suffix', suffix);",
-                "pm.collectionVariables.set('username', 'user_' + suffix);"
-              ] }
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const suffix = Date.now().toString().slice(-8);",
+                  "pm.collectionVariables.set('suffix', suffix);"
+                ]
+              }
             },
             {
               "listen": "test",
-              "script": { "type": "text/javascript", "exec": [
-                "const body = pm.response.json();",
-                "pm.test('account created (002)', () => pm.expect(body.responseCode).to.eql('002'));",
-                "if (body.accountInfo) pm.collectionVariables.set('accountNumber', body.accountInfo.accountNumber);"
-              ] }
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test('account created (002)', () => pm.expect(body.responseCode).to.eql('002'));",
+                  "if (body.accountInfo) {",
+                  "  pm.collectionVariables.set('userId', body.accountInfo.userId);",
+                  "  pm.collectionVariables.set('accountNumber', body.accountInfo.accountNumber);",
+                  "}"
+                ]
+              }
             }
           ],
           "request": {
-            "auth": { "type": "noauth" },
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "url": "{{baseUrl}}/api/accounts",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"firstName\": \"Test\",\n  \"lastName\": \"User\",\n  \"otherName\": \"\",\n  \"gender\": \"\",\n  \"email\": \"test-{{suffix}}@example.com\",\n  \"phone\": \"555{{suffix}}\",\n  \"alternatePhone\": \"\",\n  \"address\": \"{{suffix}} Test Street\",\n  \"username\": \"{{username}}\",\n  \"password\": \"{{password}}\"\n}"
+              "raw": "{\n  \"firstName\": \"Test\",\n  \"lastName\": \"User\",\n  \"otherName\": \"\",\n  \"gender\": \"\",\n  \"email\": \"test-{{suffix}}@example.com\",\n  \"phone\": \"555{{suffix}}\",\n  \"alternatePhone\": \"\",\n  \"address\": \"{{suffix}} Test Street\"\n}"
             },
-            "description": "Public. username + password are optional but must come together; without them the account can't log in."
-          }
-        },
-        {
-          "name": "Login",
-          "event": [
-            {
-              "listen": "test",
-              "script": { "type": "text/javascript", "exec": [
-                "const body = pm.response.json();",
-                "pm.test('login successful (008)', () => pm.expect(body.responseCode).to.eql('008'));",
-                "if (body.token) pm.collectionVariables.set('token', body.token);",
-                "if (body.accountInfo) pm.collectionVariables.set('accountNumber', body.accountInfo.accountNumber);"
-              ] }
-            }
-          ],
-          "request": {
-            "auth": { "type": "noauth" },
-            "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "url": "{{baseUrl}}/api/auth/login",
-            "body": { "mode": "raw", "raw": "{\n  \"username\": \"{{username}}\",\n  \"password\": \"{{password}}\"\n}" },
-            "description": "Public. Returns a JWT (valid 1 hour) that the collection sends as a Bearer token."
+            "description": "Creates an account and saves its userId for the requests below."
           }
         }
       ]
@@ -79,81 +97,227 @@
       "name": "Accounts",
       "item": [
         {
-          "name": "Deposit",
-          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
-            "pm.test('deposit successful (006)', () => pm.expect(pm.response.json().responseCode).to.eql('006'));"
-          ] } }],
+          "name": "Open Savings Account",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test('account opened (016)', () => pm.expect(body.responseCode).to.eql('016'));",
+                  "pm.test('is a savings account', () => pm.expect(body.accountInfo.accountType).to.eql('SAVINGS'));",
+                  "if (body.accountInfo) pm.collectionVariables.set('savingsAccountNumber', body.accountInfo.accountNumber);"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/accounts/open",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": {{userId}},\n  \"accountType\": \"SAVINGS\"\n}"
+            },
+            "description": "Opens another account for the user. accountType is CHECKING or SAVINGS (017 otherwise). Saves the new number as savingsAccountNumber."
+          }
+        },
+        {
+          "name": "Deposit",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('deposit successful (006)', () => pm.expect(pm.response.json().responseCode).to.eql('006'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "url": "{{baseUrl}}/api/accounts/deposit",
-            "body": { "mode": "raw", "raw": "{\n  \"accountNumber\": \"{{accountNumber}}\",\n  \"amount\": 100.00\n}" },
-            "description": "Requires a token. Amount must be > 0. Logged as DEPOSIT in transaction_logs."
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": {{userId}},\n  \"accountNumber\": \"{{accountNumber}}\",\n  \"amount\": 100.00\n}"
+            },
+            "description": "Adds money to the account accountNumber (the user's checking account from sign-up). Amount must be > 0. Logged as DEPOSIT in transaction_logs. 003 if the account isn't this user's."
+          }
+        },
+        {
+          "name": "Deposit to Savings",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test('deposit successful (006)', () => pm.expect(body.responseCode).to.eql('006'));",
+                  "pm.test('went into the savings account', () => pm.expect(body.accountInfo.accountNumber).to.eql(pm.collectionVariables.get('savingsAccountNumber')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/accounts/deposit",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": {{userId}},\n  \"accountNumber\": \"{{savingsAccountNumber}}\",\n  \"amount\": 25.00\n}"
+            },
+            "description": "Same as Deposit, but into the savings account opened above. Its balance is separate from checking."
           }
         },
         {
           "name": "Withdraw",
-          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
-            "pm.test('withdrawal successful (007)', () => pm.expect(pm.response.json().responseCode).to.eql('007'));"
-          ] } }],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('withdrawal successful (007)', () => pm.expect(pm.response.json().responseCode).to.eql('007'));"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "url": "{{baseUrl}}/api/accounts/withdraw",
-            "body": { "mode": "raw", "raw": "{\n  \"accountNumber\": \"{{accountNumber}}\",\n  \"amount\": 40.00\n}" },
-            "description": "Requires a token; only the account owner may withdraw (else 012). 005 if funds are insufficient. Logged as WITHDRAW."
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": {{userId}},\n  \"accountNumber\": \"{{accountNumber}}\",\n  \"amount\": 40.00\n}"
+            },
+            "description": "Takes money out of accountNumber. 005 if funds are insufficient. Logged as WITHDRAW."
           }
         },
         {
           "name": "Withdraw — insufficient funds",
-          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
-            "pm.test('insufficient funds (005)', () => pm.expect(pm.response.json().responseCode).to.eql('005'));"
-          ] } }],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('insufficient funds (005)', () => pm.expect(pm.response.json().responseCode).to.eql('005'));"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "url": "{{baseUrl}}/api/accounts/withdraw",
-            "body": { "mode": "raw", "raw": "{\n  \"accountNumber\": \"{{accountNumber}}\",\n  \"amount\": 1000000.00\n}" },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": {{userId}},\n  \"accountNumber\": \"{{accountNumber}}\",\n  \"amount\": 1000000.00\n}"
+            },
             "description": "Not logged in transaction_logs."
           }
         },
         {
           "name": "Transaction History",
-          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
-            "const body = pm.response.json();",
-            "pm.test('history retrieved (013)', () => pm.expect(body.responseCode).to.eql('013'));",
-            "pm.test('transactions is an array', () => pm.expect(body.transactions).to.be.an('array'));"
-          ] } }],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test('history retrieved (013)', () => pm.expect(body.responseCode).to.eql('013'));",
+                  "pm.test('transactions is an array', () => pm.expect(body.transactions).to.be.an('array'));"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "url": "{{baseUrl}}/api/accounts/transactions",
-            "body": { "mode": "raw", "raw": "{\n  \"accountNumber\": \"{{accountNumber}}\"\n}" },
-            "description": "Requires a token; owner only (else 012). Returns the account's deposits and withdrawals, newest first."
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": {{userId}},\n  \"accountNumber\": \"{{accountNumber}}\"\n}"
+            },
+            "description": "Returns accountNumber's deposits and withdrawals, newest first."
+          }
+        },
+        {
+          "name": "Get Account Number",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('returns the same userId', () => pm.expect(String(body.userId)).to.eql(pm.collectionVariables.get('userId')));",
+                  "pm.test('accountNumber is present', () => pm.expect(body.accountNumber).to.be.a('string').and.not.empty);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/accounts/{{userId}}/account-number",
+            "description": "Returns {\"userId\", \"accountNumber\"} for the user. 404 with {\"error\"} if no user has that id."
           }
         }
       ]
     },
     {
-      "name": "Logout",
-      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
-        "pm.test('logged out (010)', () => pm.expect(pm.response.json().responseCode).to.eql('010'));"
-      ] } }],
-      "request": {
-        "method": "POST",
-        "header": [],
-        "url": "{{baseUrl}}/api/auth/logout",
-        "description": "Revokes the current token; later requests with it get 401. Log in again for a new one."
-      }
-    },
-    {
       "name": "Send Email (manual)",
       "request": {
         "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
         "url": "{{baseUrl}}/api/send-email",
-        "body": { "mode": "raw", "raw": "{\n  \"recipient\": \"someone@example.com\",\n  \"subject\": \"Test\",\n  \"body\": \"Hello from tolu-project-bank\"\n}" },
-        "description": "Requires a token. Sends a real email through the configured SMTP server."
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"recipient\": \"someone@example.com\",\n  \"subject\": \"Test\",\n  \"body\": \"Hello from tolu-project-bank\"\n}"
+        },
+        "description": "Sends a real email through the configured SMTP server."
       }
     }
   ]

@@ -22,15 +22,16 @@ public interface UserRepo extends JpaRepository<User, Long> {
     Boolean existsByAddress(String address);
     Boolean existsByAccountNumber(String accountNumber);
 
-    /** Plain read, no lock (use findByAccountNumberForUpdate when changing the balance). */
-    Optional<User> findByAccountNumber(String accountNumber);
-
     /**
-     * Find a user by account number, locking the row (SELECT ... FOR UPDATE)
+     * Find a user by id, locking the row (SELECT ... FOR UPDATE)
      * so concurrent deposits/withdrawals on the same account can't overwrite each other.
-     * Must be called inside a transaction.
+     * Must be called inside a transaction. For a plain read use findById.
      */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("SELECT u FROM User u WHERE u.accountNumber = :accountNumber")
-    Optional<User> findByAccountNumberForUpdate(@Param("accountNumber") String accountNumber);
+    @Query("SELECT u FROM User u WHERE u.id = :id")
+    Optional<User> findByIdForUpdate(@Param("id") Long id);
+
+    /** Cheapest possible round trip to the database, for the health check. */
+    @Query(value = "SELECT 1", nativeQuery = true)
+    Integer ping();
 }

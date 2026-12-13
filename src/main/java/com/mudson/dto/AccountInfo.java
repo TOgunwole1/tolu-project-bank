@@ -13,8 +13,10 @@ import java.math.BigDecimal;
 @AllArgsConstructor
 @NoArgsConstructor
 public class AccountInfo {
+    private Long userId;
 
     private String accountName;
     private BigDecimal balance;
     private String accountNumber;
+    private String accountType;   // CHECKING or SAVINGS
 }
