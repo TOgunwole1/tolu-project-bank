@@ -1,91 +1,251 @@
-# tolu-project-bank
+# Tolu Project Bank
 
-Spring Boot 3.4 bank API (Java 17+, built and tested on JDK 21) backed by PostgreSQL 17.
+![Java](https://img.shields.io/badge/Java-17+-orange)
+![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.4-6DB33F?logo=springboot&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
 
-## Prerequisites
+A REST API that models the core of a retail bank: customers sign up, open checking and savings accounts, move money in and out, and review their transaction history.
 
-- **JDK 17 or 21.** The JDK must include a compiler: Ubuntu's `openjdk-25-jre` alone can't build this.
-  ```bash
-  export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
-  ```
-- **Docker**, locally. The tests start a throwaway Postgres with Testcontainers.
-- **Network access to the database host** `192.168.1.94`, on the LAN or over Tailscale.
+It was my first major Java project, and it's the backend for a terminal-style demo on [my portfolio site](https://tolu-ogunwole.dev).
 
-## Configuration
+> **This is a demo, not a real bank.** It has no login by design, so visitors can try it straight away. Please don't enter real personal information.
 
-Secrets are never committed. Copy `.env.example` to `.env` in the project root and fill it in. Spring Boot reads it automatically (`spring.config.import` in `application.properties`); real environment variables take precedence.
+## Contents
+
+- [Features](#features)
+- [Tech stack](#tech-stack)
+- [Application diagram](#application-diagram)
+- [Database diagram](#database-diagram)
+- [API routes](#api-routes)
+- [Getting started](#getting-started)
+- [Testing](#testing)
+- [Project structure](#project-structure)
+
+## Features
+
+- **Sign-up:** creates a customer and opens their first account, with a generated account number.
+- **Checking and savings accounts:** a customer can hold several of each. Checking accounts support an overdraft limit; savings accounts can never go below zero.
+- **Deposits and withdrawals:** the account row is locked during each change, and the new balance and its ledger entry are saved in one database transaction.
+- **Transaction history:** each account has its own history, newest first.
+- **Email notifications:** a confirmation is sent on sign-up when mail is configured.
+- **Health check:** reports whether the API can reach its database.
+
+## Tech stack
+
+| Area | Technology |
+|---|---|
+| Language | Java 17+ |
+| Framework | Spring Boot 3.4 (Web, Data JPA, Mail) |
+| Database | PostgreSQL 17 |
+| Migrations | Flyway |
+| Testing | JUnit 5, Testcontainers |
+| Build and deployment | Maven, Docker Compose |
+
+## Application diagram
+
+```mermaid
+flowchart TD
+    client["Client<br/>Portfolio terminal, Postman, curl"]
+
+    subgraph api["Spring Boot API"]
+        cors["CorsConfig<br/>Allowed browser origins"]
+        controller["UserController<br/>REST routes under /api"]
+        service["UserServiceImp<br/>Banking rules and transactions"]
+        repos["Spring Data JPA repositories"]
+        email["EmailRepo<br/>Email sender"]
+        flyway["Flyway<br/>Schema migrations at startup"]
+    end
+
+    db[("PostgreSQL")]
+    smtp["SMTP mail server"]
+
+    client -->|"JSON over HTTP"| cors
+    cors --> controller
+    controller --> service
+    controller -->|"/api/send-email"| email
+    service --> repos
+    service -->|"Sign-up confirmation"| email
+    repos --> db
+    flyway --> db
+    email --> smtp
+```
+
+## Database diagram
+
+```mermaid
+erDiagram
+    users ||--|{ account_registry : "owns"
+    account_registry ||--o| checking_accounts : "registers"
+    account_registry ||--o| savings_accounts : "registers"
+    account_registry |o--o{ transaction_logs : "records"
+
+    users {
+        bigint id PK
+        varchar first_name
+        varchar last_name
+        varchar other_name
+        varchar email UK
+        varchar gender
+        varchar phone UK
+        varchar alternate_phone
+        varchar address
+        varchar account_number UK, FK "first account"
+        varchar account_type FK "CHECKING or SAVINGS"
+        numeric balance "legacy, unused"
+        timestamp created_at
+        timestamp updated_at
+    }
+
+    account_registry {
+        varchar account_number PK
+        bigint user_id FK
+        varchar account_type "CHECKING or SAVINGS"
+        timestamp created_at
+    }
+
+    checking_accounts {
+        bigint id PK
+        bigint user_id FK
+        varchar account_number UK, FK
+        varchar account_type FK "always CHECKING"
+        numeric balance
+        numeric overdraft_limit
+        timestamp created_at
+        timestamp updated_at
+    }
+
+    savings_accounts {
+        bigint id PK
+        bigint user_id FK
+        varchar account_number UK, FK
+        varchar account_type FK "always SAVINGS"
+        numeric balance
+        numeric interest_rate
+        timestamp created_at
+        timestamp updated_at
+    }
+
+    transaction_logs {
+        bigint id PK
+        bigint user_id FK
+        varchar account_number FK
+        varchar account_type FK
+        varchar transaction_type "DEPOSIT or WITHDRAW"
+        numeric amount
+        timestamp created_at
+    }
+```
+
+`account_registry` is the single record of who owns each account number. The account and transaction tables reference its account number, user and type together, so the database itself rejects a transaction logged against the wrong customer or account type. To keep the diagram readable, the direct `user_id` links from those tables to `users` are not drawn.
+
+## API routes
+
+All request and response bodies are JSON. The [full API reference](docs/API.md) covers the fields and response codes in detail.
+
+| Method | Route | What it does | Request fields |
+|---|---|---|---|
+| `GET` | `/api/health` | Checks the API and its database connection | None |
+| `POST` | `/api/accounts` | Signs up a customer and opens their first account | `firstName`, `lastName`, `email`, `phone`, `address`; optional: `otherName`, `gender`, `alternatePhone`, `accountType` |
+| `POST` | `/api/accounts/open` | Opens another account | `userId`, `accountType` (`CHECKING` or `SAVINGS`) |
+| `POST` | `/api/accounts/deposit` | Deposits money | `userId`, `accountNumber`, `amount` |
+| `POST` | `/api/accounts/withdraw` | Withdraws money | `userId`, `accountNumber`, `amount` |
+| `POST` | `/api/accounts/transactions` | Lists an account's transactions | `userId`, `accountNumber` |
+| `GET` | `/api/accounts/{userId}/account-number` | Looks up the customer's first account number | None |
+| `POST` | `/api/send-email` | Sends an email | `recipient`, `subject`, `body` |
+
+### Example
+
+```bash
+curl -X POST http://localhost:8080/api/accounts/deposit \
+  -H "Content-Type: application/json" \
+  -d '{"userId": 1, "accountNumber": "2026123456", "amount": 150.00}'
+```
+
+```json
+{
+  "responseCode": "006",
+  "responseMessage": "Deposit successful",
+  "accountInfo": {
+    "userId": 1,
+    "accountName": "John Doe",
+    "accountNumber": "2026123456",
+    "accountType": "CHECKING",
+    "balance": 150.00
+  }
+}
+```
+
+Banking errors such as insufficient funds also return HTTP 200, so check `responseCode` for the outcome.
+
+There is a [Postman collection](postman/tolu-project-bank.postman_collection.json) for trying the routes.
+
+## Getting started
+
+You need JDK 17 or 21, and Docker.
+
+1. **Clone the repository.**
+
+   ```bash
+   git clone https://github.com/TOgunwole1/tolu-project-bank.git
+   cd tolu-project-bank
+   ```
+
+2. **Start a local database.**
+
+   ```bash
+   docker run -d --name bank-db -p 5432:5432 \
+     -e POSTGRES_DB=bank -e POSTGRES_USER=bank -e POSTGRES_PASSWORD=change-me \
+     postgres:17
+   ```
+
+3. **Create your `.env` file**, then set `DB_PASSWORD=change-me` in it. Git ignores this file.
+
+   ```bash
+   cp .env.example .env
+   ```
+
+4. **Run the API.** Flyway creates the tables on first start.
+
+   ```bash
+   ./mvnw spring-boot:run
+   ```
+
+5. **Check that it's up.**
+
+   ```bash
+   curl http://localhost:8080/api/health
+   ```
+
+### Configuration
 
 | Variable | Purpose |
 |---|---|
-| `DB_URL`, `DB_USER`, `DB_PASSWORD` | `bank-postgres` connection (default `jdbc:postgresql://192.168.1.94:5433/bank`, user `bank`) |
-| `MAIL_USERNAME`, `MAIL_PASSWORD` | Optional Gmail SMTP credentials. See `src/main/resources/MAIL_README.md`. |
+| `DB_URL`, `DB_USER`, `DB_PASSWORD` | Database connection |
+| `MAIL_USERNAME`, `MAIL_PASSWORD` | Optional. Gmail address and app password for sending email |
+| `APP_CORS_ALLOWED_ORIGINS` | Optional. Comma-separated sites allowed to call the API from a browser |
 
-## Run
-
-```bash
-./mvnw spring-boot:run                     # dev
-./mvnw clean package && java -jar target/tolu-project-bank-0.0.1-SNAPSHOT.jar
-```
-
-The jar also reads `.env` when started from the project root. Flyway applies any new migrations from `src/main/resources/db/migration` on startup. Hibernate only validates the schema (`ddl-auto=validate`), so schema changes go in a new `V<n>__description.sql`. Never edit one that has already run.
-
-## Deploy API on the Tailscale host
-
-Build the jar and copy it with [`deploy/api/docker-compose.yml`](deploy/api/docker-compose.yml) to `tolu@192.168.1.94:~/bank-api/` as `app.jar` and `docker-compose.yml`. The Compose file uses the database's existing password file directly:
+## Testing
 
 ```bash
-cd ~/bank-api
-sudo docker compose --env-file /home/tolu/bank-db/.env up -d bank-api
+./mvnw test
 ```
 
-The API listens on host loopback port 8080; it is not published directly to the LAN. Start the separate `bank-app` Tailscale node and authenticate it once:
+Docker must be running: the integration tests start a temporary PostgreSQL 17 container with Testcontainers.
 
-```bash
-sudo docker compose --env-file /home/tolu/bank-db/.env up -d bank-app-tailnet
-sudo docker logs bank-app-tailnet
+## Project structure
+
+```text
+src/main/java/com/mudson/
+├── config/       CORS settings
+├── controller/   REST endpoints
+├── dto/          Request and response objects
+├── entity/       JPA entities
+├── repository/   Data access and email sending
+├── service/      Banking logic
+└── util/         Response codes and account number generation
+src/main/resources/db/migration/   Flyway SQL migrations
+docs/                              API reference
+deploy/api/                        Docker Compose file for the API
+postman/                           Postman collection
 ```
-
-Open the login URL in the container logs and approve the new device. Then enable Funnel on the separate node:
-
-```bash
-sudo docker exec bank-app-tailnet tailscale funnel --bg http://127.0.0.1:8080
-```
-
-The bank API is available at `https://bank-app.<tailnet>.ts.net`. It has its own Tailscale node and IP, separate from `igm-server`, whose Funnel remains on its existing node. This API has no authentication; anyone with the public URL can use its account endpoints.
-
-## Test
-
-```bash
-./mvnw test        # unit tests + integration tests against Postgres 17 in Docker
-```
-
-## API
-
-All bodies are JSON. There is no login: every endpoint is open to anyone who can reach the server, and account endpoints act on whichever `userId` the request names. Full reference with examples: [`docs/API.md`](docs/API.md).
-
-| Endpoint | Body | Result codes |
-|---|---|---|
-| `GET /api/health` | none | `014` UP (HTTP 200), `015` DOWN (HTTP 503) |
-| `POST /api/accounts` | `firstName`, `lastName`, `email`, `phone`, `address` (required), `otherName`, `gender`, `alternatePhone`, `accountType` (`CHECKING` default, or `SAVINGS`) | `002` created; opens an account of that type (response has `accountInfo.userId` and `accountInfo.accountNumber`), `001` already exists, `011` missing fields, `017` bad type |
-| `POST /api/accounts/open` | `userId`, `accountType` (`CHECKING` or `SAVINGS`) | `016` opened (new `accountInfo.accountNumber`), `017` bad type, `003` no such user |
-| `POST /api/accounts/deposit` | `userId`, `accountNumber`, `amount` | `006` ok, `004` bad amount, `003` no such account for this user |
-| `POST /api/accounts/withdraw` | `userId`, `accountNumber`, `amount` | `007` ok, `005` insufficient funds, `004`, `003` |
-| `POST /api/accounts/transactions` | `userId`, `accountNumber` | `013` + that account's `transactions` (newest first), `003` |
-| `POST /api/send-email` | `recipient`, `subject`, `body` | `200` |
-
-## Database host (192.168.1.94)
-
-The database runs as the `bank-postgres` container from `deploy/db/docker-compose.yml`, in `~/bank-db/` on the host. Port 5433 belongs to this database; the separate `postgresql` container on 5432 is unrelated.
-
-```bash
-ssh tolu@192.168.1.94
-cd ~/bank-db
-sudo docker compose ps | logs | restart
-```
-
-- **Credentials:** `~/bank-db/.env` on the host (mode 600).
-- **Backups:** `~/bank-db/backup.sh` runs nightly at 02:15 from cron and keeps 14 days of dumps in `~/bank-db/backups/`. To restore:
-  ```bash
-  sudo docker exec -i bank-postgres pg_restore -U bank -d bank --clean --if-exists < ~/bank-db/backups/bank-YYYY-MM-DD.dump
-  ```
-- **Exposure:** never port-forward 5433 on the router. Docker-published ports bypass ufw.
