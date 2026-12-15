@@ -9,8 +9,7 @@ A REST API that models the core of a retail bank: customers sign up, open checki
 
 It was my first major Java project, and it's the backend for a terminal-style demo on [my portfolio site](https://tolu-ogunwole.dev).
 
-> **This is a demo, not a real bank.** It has no login by design, so visitors can try it straight away. Please don't enter real personal information.
-
+> **I updated it in Dec 2026 (i built the project in 2024)
 ## Contents
 
 - [Features](#features)
