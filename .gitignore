@@ -38,3 +38,9 @@ build/
 ### JVM crash dumps ###
 hs_err_pid*.log
 replay_pid*.log
+
+### Private server and operations notes (kept locally only) ###
+/TEST_REPORT.md
+/docs/OPERATIONS.md
+/docs/POSTGRES_MIGRATION_PLAN.md
+/deploy/db/
