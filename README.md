@@ -29,6 +29,30 @@ Secrets are never committed. Copy `.env.example` to `.env` in the project root a
 
 The jar also reads `.env` when started from the project root. Flyway applies any new migrations from `src/main/resources/db/migration` on startup. Hibernate only validates the schema (`ddl-auto=validate`), so schema changes go in a new `V<n>__description.sql`. Never edit one that has already run.
 
+## Deploy API on the Tailscale host
+
+Build the jar and copy it with [`deploy/api/docker-compose.yml`](deploy/api/docker-compose.yml) to `tolu@192.168.1.94:~/bank-api/` as `app.jar` and `docker-compose.yml`. The Compose file uses the database's existing password file directly:
+
+```bash
+cd ~/bank-api
+sudo docker compose --env-file /home/tolu/bank-db/.env up -d bank-api
+```
+
+The API listens on host loopback port 8080; it is not published directly to the LAN. Start the separate `bank-app` Tailscale node and authenticate it once:
+
+```bash
+sudo docker compose --env-file /home/tolu/bank-db/.env up -d bank-app-tailnet
+sudo docker logs bank-app-tailnet
+```
+
+Open the login URL in the container logs and approve the new device. Then enable Funnel on the separate node:
+
+```bash
+sudo docker exec bank-app-tailnet tailscale funnel --bg http://127.0.0.1:8080
+```
+
+The bank API is available at `https://bank-app.<tailnet>.ts.net`. It has its own Tailscale node and IP, separate from `igm-server`, whose Funnel remains on its existing node. This API has no authentication; anyone with the public URL can use its account endpoints.
+
 ## Test
 
 ```bash
