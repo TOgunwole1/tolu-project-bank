@@ -1,0 +1,36 @@
+services:
+  bank-api:
+    image: eclipse-temurin:17-jre
+    container_name: bank-api
+    restart: unless-stopped
+    working_dir: /app
+    command: ["java", "-jar", "/app/app.jar"]
+    environment:
+      DB_URL: jdbc:postgresql://host.docker.internal:5433/bank
+      DB_USER: ${POSTGRES_USER:-bank}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD with --env-file}
+      SERVER_ADDRESS: 0.0.0.0
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ./app.jar:/app/app.jar:ro
+
+  bank-app-tailnet:
+    image: tailscale/tailscale:v1.90.8
+    container_name: bank-app-tailnet
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      TS_HOSTNAME: bank-app
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_USERSPACE: "true"
+      TS_AUTH_ONCE: "true"
+    volumes:
+      - bank_app_tailscale_state:/var/lib/tailscale
+    depends_on:
+      - bank-api
+
+volumes:
+  bank_app_tailscale_state:
