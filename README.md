@@ -73,71 +73,11 @@ flowchart TD
 
 ## Database diagram
 
-```mermaid
-erDiagram
-    users ||--|{ account_registry : "owns"
-    account_registry ||--o| checking_accounts : "registers"
-    account_registry ||--o| savings_accounts : "registers"
-    account_registry |o--o{ transaction_logs : "records"
+![Database diagram: arrows run from each foreign key to the column it references](docs/database-diagram.svg)
 
-    users {
-        bigint id PK
-        varchar first_name
-        varchar last_name
-        varchar other_name
-        varchar email UK
-        varchar gender
-        varchar phone UK
-        varchar alternate_phone
-        varchar address
-        varchar account_number UK, FK "first account"
-        varchar account_type FK "CHECKING or SAVINGS"
-        numeric balance "legacy, unused"
-        timestamp created_at
-        timestamp updated_at
-    }
+Each arrow runs from a foreign key to the column it points to, and a key icon marks each primary key.
 
-    account_registry {
-        varchar account_number PK
-        bigint user_id FK
-        varchar account_type "CHECKING or SAVINGS"
-        timestamp created_at
-    }
-
-    checking_accounts {
-        bigint id PK
-        bigint user_id FK
-        varchar account_number UK, FK
-        varchar account_type FK "always CHECKING"
-        numeric balance
-        numeric overdraft_limit
-        timestamp created_at
-        timestamp updated_at
-    }
-
-    savings_accounts {
-        bigint id PK
-        bigint user_id FK
-        varchar account_number UK, FK
-        varchar account_type FK "always SAVINGS"
-        numeric balance
-        numeric interest_rate
-        timestamp created_at
-        timestamp updated_at
-    }
-
-    transaction_logs {
-        bigint id PK
-        bigint user_id FK
-        varchar account_number FK
-        varchar account_type FK
-        varchar transaction_type "DEPOSIT or WITHDRAW"
-        numeric amount
-        timestamp created_at
-    }
-```
-
-`account_registry` is the single record of who owns each account number. The account and transaction tables reference its account number, user and type together, so the database itself rejects a transaction logged against the wrong customer or account type. To keep the diagram readable, the direct `user_id` links from those tables to `users` are not drawn.
+`account_registry` is the single record of who owns each account number. Arrows into `account_registry.account_number` stand for a combined foreign key on account number, user and account type, so the database itself rejects a transaction logged against the wrong customer or account type. `users.account_number` is the customer's first account, and `users.balance` is a legacy column that is no longer used.
 
 ## API routes
 
